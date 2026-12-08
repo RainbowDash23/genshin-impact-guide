@@ -1,6 +1,6 @@
-#  Genshin Quest Guide
+# Genshin Quest Guide
 
-Una guía interactiva de **misiones de mundo** para todas las regiones de Genshin Impact. Construida como proyecto de portfolio con React, TypeScript y Tailwind CSS.
+Guía interactiva y bitácora de **misiones de mundo** de Genshin Impact para las **6 regiones disponibles de Teyvat** (Mondstadt, Liyue, Inazuma, Sumeru, Fontaine y Natlan). Construida con React 19, TypeScript, Vite y Tailwind CSS v4.
 
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=flat&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat&logo=typescript&logoColor=white)
@@ -9,84 +9,55 @@ Una guía interactiva de **misiones de mundo** para todas las regiones de Genshi
 
 ---
 
-##  Funcionalidades
+## Funcionalidades
 
-- **6 regiones de Teyvat** — Mondstadt, Liyue, Inazuma, Sumeru, Fontaine y Natlan
-- **+80 misiones de mundo** documentadas con ubicación, requisitos y guía de completado
-- **Sistema de progreso** — marca misiones como completadas, guardado automático en el navegador
-- **Barra de progreso global** visible en el header en tiempo real
-- **Filtro por sub-zona** dentro de cada región
-- **Búsqueda** por nombre de misión o ubicación
-- **Modal de detalle** con toda la información de cada misión
-- **Diseño adaptable** a móvil y escritorio
+- **6 regiones de Teyvat y 84 misiones de mundo** (IDs estables `101`–`612`) con ubicación, requisitos y guía de resolución.
+- **Búsqueda en español y alcance global multi-región**: ignora tildes/diacríticos, busca en título, sub-zona, ubicación, requisitos y detalles, y permite alternar entre la región activa y las 6 regiones a la vez.
+- **Deep-linking en URL**: comparte o navega con `?region=...&scope=...&quest=...&status=...&zone=...&q=...` respetando Atrás/Adelante del navegador (`popstate`).
+- **Progreso persistente y portable**: guardado automático en `localStorage` detrás de `ProgressStorageAdapter` (listo para conectar una API/Postgres en el futuro), sincronización entre pestañas, reinicio de región con confirmación y deshacer, y **Exportar / Importar progreso en JSON** validado.
+- **Rendimiento móvil y fondos fluidos**: `<picture>` con fondos **AVIF** (7–21 KB en móvil, 23–51 KB en escritorio) y fallback **WebP**, precarga bajo demanda respetando `saveData`/conexiones lentas, degradado inmediato y transiciones compuestas en GPU.
+- **Accesibilidad WCAG 2.2 AA**: contraste verificado ≥ 4.5:1 en tema claro y oscuro en las 6 regiones, tarjetas sin controles interactivos anidados, gestión completa de foco (focus trap + restauración) en el modal y soporte de `prefers-reduced-motion`.
 
 ---
 
-##  Stack Tecnológico
+## Scripts
 
-| Herramienta | Propósito |
-|---|---|
-| **React 19** | Interfaz de usuario basada en componentes |
-| **TypeScript** | Tipado estático, interfaces de datos |
-| **Vite** | Bundler y servidor de desarrollo |
-| **Tailwind CSS v4** | Estilos utilitarios |
-| **Lucide React** | Librería de iconos SVG |
-| **localStorage** | Persistencia del progreso del usuario |
-
----
-
-##  Estructura del Proyecto
-
+```bash
+pnpm dev        # Servidor de desarrollo local
+pnpm build      # Verificación de tipos y build de producción
+pnpm preview    # Vista previa local del build de producción
 ```
+
+---
+
+## Arquitectura del Proyecto
+
+```text
 src/
 ├── assets/
-│   ├── regions/          ← Emblemas de cada región (PNG)
-│   └── index.ts          ← Exporta todas las imágenes en un solo lugar
-│
+│   ├── backgrounds/          ← Fondos desktop 1600px (AVIF + WebP fallback)
+│   │   └── mobile/           ← Fondos ligeros móvil 800px (AVIF + WebP fallback)
+│   ├── regions/              ← Emblemas 144×144 WebP
+│   └── index.ts              ← Imports centralizados y resolución de variantes
 ├── components/
-│   ├── layout/
-│   │   ├── Header.tsx    ← Barra superior con progreso global
-│   │   └── Footer.tsx
-│   ├── quest/
-│   │   ├── QuestCard.tsx ← Tarjeta individual de misión
-│   │   └── QuestModal.tsx← Modal de detalle al hacer clic
-│   └── ui/
-│       ├── RegionNav.tsx ← Navegación entre regiones
-│       └── FilterBar.tsx ← Búsqueda y filtro por sub-zona
-│
-├── data/
-│   └── regions/          ← Un archivo por región con sus misiones
-│       ├── mondstadt.ts
-│       ├── liyue.ts
-│       ├── inazuma.ts
-│       ├── sumeru.ts
-│       ├── fontaine.ts
-│       ├── natlan.ts
-│       └── index.ts      ← Punto de entrada único para los datos
-│
-├── hooks/
-│   ├── useQuestFilter.ts    ← Lógica de búsqueda y filtrado
-│   └── useQuestProgress.ts  ← Lógica de completado con localStorage
-│
-├── types/
-│   └── quest.ts          ← Interfaces TypeScript (Quest, Region)
-│
-└── App.tsx               ← Componente raíz, orquesta todo
+│   ├── layout/               ← Background, Header, HeroSection, Footer
+│   ├── quest/                ← QuestCard, QuestModal
+│   └── ui/                   ← RegionNav, RegionShowcase, FilterBar, ThemeToggle,
+│                                AnimatedCounter, ProgressBackupControls
+├── data/regions/             ← Catálogo modular por nación (mondstadt..natlan)
+├── hooks/                    ← useQuestFilter, useQuestProgress, useTheme,
+│                                useProgressivePagination, useAnimatedCounter
+├── lib/
+│   ├── backgroundPreloader.ts← Detección AVIF, carga bajo demanda y ahorro de datos
+│   ├── color.ts              ← Motor WCAG 2.2 AA (luminancia relativa y contraste)
+│   ├── progressStorage.ts    ← Interfaz ProgressStorageAdapter + adaptador localStorage
+│   ├── progressPortability.ts← Serialización y validación estricta de respaldos JSON
+│   ├── quest.ts              ← Detección de prerrequisitos
+│   └── urlState.ts           ← Sincronización segura de parámetros URL + popstate
+├── types/                    ← Interfaces TypeScript (Quest, Region, Theme)
+└── App.tsx                   ← Orquestación principal
 ```
 
 ---
 
-
-##  Conceptos aplicados
-
-Este proyecto fue construido como práctica de desarrollo frontend. Los conceptos aplicados incluyen:
-
-- **Componentización** — cada pieza de UI es un componente independiente y reutilizable
-- **Props y estado** — comunicación entre componentes padre e hijo
-- **Custom Hooks** — encapsulación de lógica reutilizable (`useQuestFilter`, `useQuestProgress`)
-- **useMemo** — optimización para evitar recalcular filtros en cada render
-- **TypeScript interfaces** — tipado estricto de todos los modelos de datos
-- **localStorage** — persistencia de datos en el navegador sin necesidad de backend
-
-
-*Proyecto personal  — los datos de misiones son de elaboración propia basados en Genshin Impact de HoYoverse.*
+*Proyecto personal — los datos de misiones son de elaboración propia basados en Genshin Impact de HoYoverse.*

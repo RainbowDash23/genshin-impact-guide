@@ -1,12 +1,17 @@
 // ─────────────────────────────────────────────────────────────
 //  lib/backgroundPreloader.ts
 //  Carga bajo demanda y pre-decodificación GPU para fondos.
-//  - Nunca precarga 1.6 MB eagerly al arrancar.
+//  - Detecta soporte AVIF una sola vez para evitar descargas dobles.
+//  - Nunca precarga fondos eagerly al arrancar.
 //  - Respeta saveData / conexiones lentas (2g / slow-2g).
 //  - Nunca cachea errores de red permanentemente.
 //  - Nunca descarga el tema inactivo.
 // ─────────────────────────────────────────────────────────────
-import { BACKGROUNDS, getBackgroundSrc } from '../assets/index';
+import {
+  BACKGROUND_ASSETS,
+  getBackgroundSrc,
+  type BackgroundFormat,
+} from '../assets/index';
 import type { ResolvedTheme } from '../types/theme';
 
 interface NetworkInformationLike {
@@ -23,6 +28,39 @@ const inFlight = new Map<string, Promise<boolean>>();
 
 const COMPACT_VIEWPORT_QUERY = '(max-width: 768px)';
 
+// 1×1 AVIF válido mínimo para detectar soporte del navegador sin peticiones de red
+const TINY_AVIF_DATA_URI =
+  'data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADybWV0YQAAAAAAAAAoaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAGxpYmF2aWYAAAAADnBpdG0AAAAAAAEAAAAeaWxvYwAAAABEAAABAAEAAAABAAABGgAAAB0AAAAoaWluZgAAAAAAAQAAABppbmZlAgAAAAABAABhdjAxQ29sb3IAAAAAamlwcnAAAABLaXBjbwAAABRpc3BlAAAAAAAAAAEAAAABAAAAEHBpeGkAAAAAAwgICAAAAAxhdjFDgQ0MAAAAABNjb2xybmNseAACAAIAAYAAAAAXaXBtYQAAAAAAAAABAAEEAQKDBAAAACVtZGF0EgAKCBgANogQEAwgMg8f8D///8WfhwB8+ErK42A=';
+
+let preferredFormatPromise: Promise<BackgroundFormat> | null = null;
+let resolvedFormat: BackgroundFormat | null = null;
+
+/** Detecta una sola vez si el navegador soporta AVIF para precargar el formato exacto de `<picture>`. */
+export function detectPreferredBackgroundFormat(): Promise<BackgroundFormat> {
+  if (resolvedFormat) return Promise.resolve(resolvedFormat);
+  if (preferredFormatPromise) return preferredFormatPromise;
+
+  if (typeof Image === 'undefined') {
+    resolvedFormat = 'webp';
+    return Promise.resolve('webp');
+  }
+
+  preferredFormatPromise = new Promise<BackgroundFormat>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      resolvedFormat = img.naturalWidth > 0 ? 'avif' : 'webp';
+      resolve(resolvedFormat);
+    };
+    img.onerror = () => {
+      resolvedFormat = 'webp';
+      resolve('webp');
+    };
+    img.src = TINY_AVIF_DATA_URI;
+  });
+
+  return preferredFormatPromise;
+}
+
 /** Detecta modo ahorro de datos o conexiones muy lentas. */
 export function shouldConserveData(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -32,7 +70,7 @@ export function shouldConserveData(): boolean {
   return conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g';
 }
 
-/** Detecta pantallas compactas (móvil/tablet estrecha) donde conviene la variante 960px. */
+/** Detecta pantallas compactas (móvil/tablet estrecha) donde conviene la variante 800px. */
 export function isCompactViewport(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return false;
@@ -40,21 +78,27 @@ export function isCompactViewport(): boolean {
   return window.matchMedia(COMPACT_VIEWPORT_QUERY).matches;
 }
 
-/** Devuelve la URL óptima de fondo para el tema, región y dispositivo actual. */
+/** Devuelve la URL óptima de fondo para el tema, región, dispositivo y formato. */
 export function getOptimalBackgroundSrc(
   regionId: string,
   theme: ResolvedTheme,
   compact = isCompactViewport() || shouldConserveData(),
+  format: BackgroundFormat = resolvedFormat ?? 'avif',
 ): string {
-  return getBackgroundSrc(regionId, theme, compact);
+  return getBackgroundSrc(regionId, theme, compact, format);
 }
 
-/**
- * Verifica si una imagen ya está decodificada en memoria.
- */
+/** Verifica si una imagen ya está decodificada en memoria. */
 export function isImageLoaded(src: string): boolean {
   if (!src) return false;
   return decodedCache.has(src);
+}
+
+/** Registra una URL ya decodificada por el elemento `<img>` visible. */
+export function markImageLoaded(src: string): void {
+  if (src) {
+    decodedCache.add(src);
+  }
 }
 
 /**
@@ -124,16 +168,25 @@ export function preloadImage(
   return promise;
 }
 
+/** Precarga el fondo óptimo (AVIF si soportado, si no WebP) para una región y tema. */
+export async function preloadOptimalBackground(
+  regionId: string,
+  theme: ResolvedTheme,
+  compact = isCompactViewport() || shouldConserveData(),
+  priority: 'high' | 'low' = 'high',
+): Promise<boolean> {
+  const format = await detectPreferredBackgroundFormat();
+  const src = getBackgroundSrc(regionId, theme, compact, format);
+  return preloadImage(src, { priority });
+}
+
 /**
  * Precarga bajo demanda (hover/focus) solo el fondo del tema activo.
  * En tema claro no descarga nada porque todas las regiones comparten un solo fondo.
  */
 export function preloadRegionBackground(regionId: string, theme: ResolvedTheme = 'dark'): void {
   if (theme !== 'dark' || shouldConserveData()) return;
-  const src = getOptimalBackgroundSrc(regionId, theme);
-  if (src) {
-    void preloadImage(src, { priority: 'low' });
-  }
+  void preloadOptimalBackground(regionId, theme, isCompactViewport(), 'low');
 }
 
 /**
@@ -150,14 +203,13 @@ export function scheduleIdleRegionPreload(
   }
 
   let cancelled = false;
-  const remaining = Object.keys(BACKGROUNDS).filter((id) => id !== activeRegionId);
+  const remaining = Object.keys(BACKGROUND_ASSETS).filter((id) => id !== activeRegionId);
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   let idleId: number | undefined;
 
   const loadNext = (index: number) => {
     if (cancelled || index >= remaining.length) return;
-    const src = getOptimalBackgroundSrc(remaining[index], 'dark', false);
-    void preloadImage(src, { priority: 'low' }).finally(() => {
+    void preloadOptimalBackground(remaining[index], 'dark', false, 'low').finally(() => {
       if (cancelled) return;
       timeoutId = setTimeout(() => loadNext(index + 1), 350);
     });

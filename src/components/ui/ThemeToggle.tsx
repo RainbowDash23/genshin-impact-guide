@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────────────────────
 //  components/ui/ThemeToggle.tsx
-//  Selector de tema de alta gama: Claro / Sistema / Oscuro.
-//  Diseño de cápsula de cristal con retroalimentación háptica visual.
+//  Selector de tema accesible: Claro / Auto / Oscuro.
+//  Etiquetas ARIA completas para móvil (donde el texto se oculta)
+//  y anillo focus-visible para navegación por teclado.
 // ─────────────────────────────────────────────────────────────
 import { Sun, Monitor, Moon } from 'lucide-react';
 import type { ThemeMode } from '../../types/theme';
@@ -34,9 +35,12 @@ export function ThemeToggle({ mode, accentColor, onChange }: ThemeToggleProps) {
             type="button"
             onClick={() => onChange(value)}
             title={`Tema ${label}`}
+            aria-label={`Cambiar a tema ${label}`}
             aria-pressed={isActive}
-            className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-xs font-semibold
-                       transition-all duration-200 cursor-pointer ${
+            className={`min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 flex items-center justify-center gap-1.5
+                       px-2 sm:px-3 py-1.5 rounded-xl text-xs font-semibold
+                       transition-all duration-200 cursor-pointer
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/70 ${
                          isActive
                            ? 'shadow-sm text-fg font-bold bg-surface-raised'
                            : 'text-fg-subtle hover:text-fg hover:bg-surface-raised/40'
@@ -50,7 +54,7 @@ export function ThemeToggle({ mode, accentColor, onChange }: ThemeToggleProps) {
                 : undefined
             }
           >
-            <Icon size={14} className={isActive ? 'scale-110' : ''} />
+            <Icon size={14} aria-hidden="true" className={isActive ? 'scale-110' : ''} />
             <span className="hidden sm:inline text-[11px]">{label}</span>
           </button>
         );

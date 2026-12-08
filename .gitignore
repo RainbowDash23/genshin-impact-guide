@@ -19,10 +19,20 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Environment variables
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+
+# Testing & QA artifacts
+coverage
+playwright-report
+test-results
+*.tmp
+*.bak
 
 # Vercel CLI
 .vercel

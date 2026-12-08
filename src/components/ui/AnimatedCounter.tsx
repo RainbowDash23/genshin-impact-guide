@@ -23,7 +23,7 @@ export function AnimatedCounter({
   const animatedValue = useAnimatedCounter(value, duration);
 
   return (
-    <span className={`inline-block tabular-nums font-feature-settings-tnum ${className}`}>
+    <span className={`inline-block tabular-nums ${className}`}>
       {prefix}
       {animatedValue}
       {suffix}

@@ -1,10 +1,10 @@
 // ─────────────────────────────────────────────────────────────
 //  App.tsx — Componente raíz
-//  Orquesta la navegación entre las siete naciones de Teyvat,
-//  el catálogo de misiones, filtros de alta precisión,
-//  persistencia local en tiempo real y transiciones cinematográficas.
+//  Orquesta la navegación entre las 6 naciones disponibles de Teyvat,
+//  búsqueda en español (por región o global multi-región), deep-linking
+//  en URL con popstate, persistencia desacoplada y respaldo en JSON.
 // ─────────────────────────────────────────────────────────────
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { ALL_REGIONS } from './data/regions/index';
 import { Header } from './components/layout/Header';
 import { HeroSection } from './components/layout/HeroSection';
@@ -14,24 +14,66 @@ import { RegionNav } from './components/ui/RegionNav';
 import { RegionShowcase } from './components/ui/RegionShowcase';
 import { FilterBar, type StatusFilter } from './components/ui/FilterBar';
 import { ThemeToggle } from './components/ui/ThemeToggle';
+import { ProgressBackupControls } from './components/ui/ProgressBackupControls';
 import { QuestCard } from './components/quest/QuestCard';
 import { QuestModal } from './components/quest/QuestModal';
-import { useQuestFilter } from './hooks/useQuestFilter';
+import { useQuestFilter, type FilterableQuest } from './hooks/useQuestFilter';
 import { useQuestProgress } from './hooks/useQuestProgress';
 import { useTheme } from './hooks/useTheme';
 import { useProgressivePagination } from './hooks/useProgressivePagination';
 import { readableAccent } from './lib/color';
+import {
+  parseUrlState,
+  syncUrlState,
+  type SearchScope,
+  type UrlAppState,
+} from './lib/urlState';
 import type { Quest } from './types/quest';
 import { SearchX, ChevronDown, Undo2, X } from 'lucide-react';
-import './index.css';
+
+interface ScopedQuest extends FilterableQuest {
+  regionId: string;
+  regionName: string;
+}
+
+const DEFAULT_REGION_ID = ALL_REGIONS[0].id;
+
+const ALL_SCOPED_QUESTS: ScopedQuest[] = ALL_REGIONS.flatMap((r) =>
+  r.quests.map((q) => ({
+    ...q,
+    regionId: r.id,
+    regionName: r.name,
+  })),
+);
+
+const QUEST_LOOKUP = new Map<number, ScopedQuest>(
+  ALL_SCOPED_QUESTS.map((q) => [q.id, q]),
+);
+
+const VALID_QUEST_IDS: ReadonlySet<number> = new Set(QUEST_LOOKUP.keys());
+
+function getInitialUrlState(): UrlAppState {
+  const search = typeof window !== 'undefined' ? window.location.search : '';
+  return parseUrlState(search, ALL_REGIONS);
+}
 
 export default function App() {
-  const [activeId, setActiveId] = useState(ALL_REGIONS[0].id);
-  const [selected, setSelected] = useState<Quest | null>(null);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const initialUrlRef = useRef<UrlAppState | null>(null);
+  if (initialUrlRef.current === null) {
+    initialUrlRef.current = getInitialUrlState();
+  }
+  const initialUrl = initialUrlRef.current;
+
+  const [activeId, setActiveId] = useState<string>(initialUrl.regionId);
+  const [scope, setScope] = useState<SearchScope>(initialUrl.scope);
+  const [selectedQuestId, setSelectedQuestId] = useState<number | null>(initialUrl.questId);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialUrl.status);
   const [undoState, setUndoState] = useState<{ regionName: string; ids: number[] } | null>(null);
 
-  const { toggle, isCompleted, resetRegion, restoreIds } = useQuestProgress();
+  const historyModeRef = useRef<'push' | 'replace' | 'skip'>('skip');
+
+  const { completed, toggle, isCompleted, resetRegion, restoreIds, replaceAll } =
+    useQuestProgress();
   const { mode, resolved, setMode } = useTheme();
 
   useEffect(() => {
@@ -40,16 +82,74 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [undoState]);
 
-  const region = ALL_REGIONS.find(r => r.id === activeId) ?? ALL_REGIONS[0];
-  const { search, zone, filtered, setSearch, setZone, reset } = useQuestFilter(region.quests);
+  const region = ALL_REGIONS.find((r) => r.id === activeId) ?? ALL_REGIONS[0];
+
+  const scopedQuests = useMemo<ScopedQuest[]>(() => {
+    if (scope === 'all') return ALL_SCOPED_QUESTS;
+    return region.quests.map((q) => ({
+      ...q,
+      regionId: region.id,
+      regionName: region.name,
+    }));
+  }, [scope, region]);
+
+  const { search, zone, filtered, setSearch, setZone, reset } = useQuestFilter(
+    scopedQuests,
+    {
+      initialSearch: initialUrl.q,
+      initialZone: initialUrl.zone,
+    },
+  );
+
+  // Sincronización de estado navegable con la URL (pushState / replaceState)
+  useEffect(() => {
+    if (historyModeRef.current === 'skip') {
+      historyModeRef.current = 'replace';
+      return;
+    }
+
+    const syncMode = historyModeRef.current;
+    historyModeRef.current = 'replace';
+
+    syncUrlState(
+      {
+        regionId: activeId,
+        scope,
+        questId: selectedQuestId,
+        status: statusFilter,
+        zone: scope === 'region' ? zone : 'all',
+        q: search,
+      },
+      DEFAULT_REGION_ID,
+      syncMode,
+    );
+  }, [activeId, scope, selectedQuestId, statusFilter, zone, search]);
+
+  // Escucha Atrás / Adelante del navegador (popstate)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const next = parseUrlState(window.location.search, ALL_REGIONS);
+      historyModeRef.current = 'skip';
+      setActiveId(next.regionId);
+      setScope(next.scope);
+      setSelectedQuestId(next.questId);
+      setStatusFilter(next.status);
+      setSearch(next.q);
+      setZone(next.zone);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [setSearch, setZone]);
 
   // Filtro adicional por estado de misión (Todas / Pendientes / Completadas)
   const statusFiltered = useMemo(() => {
     if (statusFilter === 'pending') {
-      return filtered.filter(q => !isCompleted(q.id));
+      return filtered.filter((q) => !isCompleted(q.id));
     }
     if (statusFilter === 'completed') {
-      return filtered.filter(q => isCompleted(q.id));
+      return filtered.filter((q) => isCompleted(q.id));
     }
     return filtered;
   }, [filtered, statusFilter, isCompleted]);
@@ -58,7 +158,7 @@ export default function App() {
   const { visibleCount, hasMore, remainingCount, loadMore, resetPagination } =
     useProgressivePagination({
       totalItems: statusFiltered.length,
-      resetDependencies: [activeId, search, zone, statusFilter],
+      resetDependencies: [activeId, scope, search, zone, statusFilter],
     });
 
   const visibleQuests = useMemo(
@@ -66,51 +166,119 @@ export default function App() {
     [statusFiltered, visibleCount],
   );
 
-  // Acento legible para cada región según el tema activo
+  // Acentos legibles WCAG AA (≥ 4.5:1) para cada región según el tema activo
   const accents = useMemo(
-    () => Object.fromEntries(ALL_REGIONS.map(r => [r.id, readableAccent(r.color, resolved)])),
+    () => Object.fromEntries(ALL_REGIONS.map((r) => [r.id, readableAccent(r.color, resolved)])),
     [resolved],
   );
-  const accent = accents[region.id] ?? region.color;
-  const zoneAccent = readableAccent(region.accentColor, resolved);
+  const accent = accents[region.id] ?? readableAccent(region.color, resolved);
+  const zoneAccent = useMemo(
+    () => readableAccent(region.accentColor, resolved),
+    [region.accentColor, resolved],
+  );
 
   // Estadísticas globales de Teyvat
   const globalStats = useMemo(() => {
-    const total = ALL_REGIONS.reduce((s, r) => s + r.quests.length, 0);
-    const done = ALL_REGIONS.reduce(
-      (s, r) => s + r.quests.filter(q => isCompleted(q.id)).length,
-      0,
-    );
+    const total = ALL_SCOPED_QUESTS.length;
+    const done = ALL_SCOPED_QUESTS.filter((q) => isCompleted(q.id)).length;
     return { total, done };
   }, [isCompleted]);
 
   // Estadísticas por región individual
   const completedByRegion = useMemo(() => {
     return Object.fromEntries(
-      ALL_REGIONS.map(r => [r.id, r.quests.filter(q => isCompleted(q.id)).length]),
+      ALL_REGIONS.map((r) => [r.id, r.quests.filter((q) => isCompleted(q.id)).length]),
     );
   }, [isCompleted]);
 
   const regionDone = completedByRegion[activeId] ?? 0;
 
-  const handleRegionChange = useCallback((id: string) => {
-    setActiveId(id);
-    reset();
-    setStatusFilter('all');
-  }, [reset]);
+  const selectedQuest = selectedQuestId !== null ? QUEST_LOOKUP.get(selectedQuestId) ?? null : null;
+  const modalAccent = selectedQuest
+    ? accents[selectedQuest.regionId] ?? accent
+    : accent;
+  const modalRegionName = selectedQuest ? selectedQuest.regionName : region.name;
+
+  const handleRegionChange = useCallback(
+    (id: string) => {
+      historyModeRef.current = 'push';
+      setActiveId(id);
+      setScope('region');
+      reset();
+      setStatusFilter('all');
+    },
+    [reset],
+  );
+
+  const handleScopeChange = useCallback(
+    (nextScope: SearchScope) => {
+      if (nextScope === scope) return;
+      historyModeRef.current = 'push';
+      setScope(nextScope);
+      if (nextScope === 'all') {
+        setZone('all');
+      }
+    },
+    [scope, setZone],
+  );
+
+  const handleSearchChange = useCallback(
+    (value: string) => {
+      historyModeRef.current = 'replace';
+      setSearch(value);
+    },
+    [setSearch],
+  );
+
+  const handleZoneChange = useCallback(
+    (value: string) => {
+      historyModeRef.current = 'replace';
+      setZone(value);
+    },
+    [setZone],
+  );
+
+  const handleStatusChange = useCallback((status: StatusFilter) => {
+    historyModeRef.current = 'replace';
+    setStatusFilter(status);
+  }, []);
 
   const handleResetAll = useCallback(() => {
+    historyModeRef.current = 'replace';
     reset();
     setStatusFilter('all');
     resetPagination();
   }, [reset, resetPagination]);
 
+  const handleOpenQuest = useCallback((quest: Quest) => {
+    historyModeRef.current = 'push';
+    setSelectedQuestId(quest.id);
+  }, []);
+
+  const handleCloseModal = useCallback(() => {
+    historyModeRef.current = 'push';
+    setSelectedQuestId(null);
+  }, []);
+
+  const handleResetRegion = useCallback(() => {
+    const removedIds = region.quests
+      .filter((q) => isCompleted(q.id))
+      .map((q) => q.id);
+    resetRegion(region.quests.map((q) => q.id));
+    resetPagination();
+    if (removedIds.length > 0) {
+      setUndoState({ regionName: region.name, ids: removedIds });
+    }
+  }, [region, isCompleted, resetRegion, resetPagination]);
+
+  const completedIdList = useMemo(() => [...completed], [completed]);
+
   return (
     <div className="min-h-screen text-fg flex flex-col selection:bg-fg selection:text-surface">
-      {/* Sistema de fondo ultra-optimizado con doble capa crossfade en GPU */}
+      {/* Sistema de fondo ultra-optimizado (<picture> AVIF + WebP, crossfade GPU) */}
       <Background regionId={activeId} theme={resolved} />
 
-      {/* Header fijo con desenfoque de cristal y marca prémium */}
+      {/* Header fijo con marca, progreso global y selector de tema */}
       <Header
         completedCount={globalStats.done}
         totalCount={globalStats.total}
@@ -119,77 +287,75 @@ export default function App() {
         <ThemeToggle mode={mode} accentColor={accent} onChange={setMode} />
       </Header>
 
-      {/* Contenedor principal con amplio espacio en blanco */}
+      {/* Contenedor principal */}
       <main className="container mx-auto px-4 sm:px-6 lg:px-8 flex-1">
-
-        {/* Cabecera Hero de estilo agencia con hueco reservado para vídeo */}
+        {/* Cabecera Hero con métricas globales */}
         <HeroSection
           completedCount={globalStats.done}
           totalCount={globalStats.total}
           totalRegions={ALL_REGIONS.length}
           accentColor={accent}
-          activeRegionName={region.name}
         />
 
         {/* Barra de navegación de reinos (Atlas de Teyvat) */}
         <RegionNav
           regions={ALL_REGIONS}
           activeId={activeId}
+          scope={scope}
           theme={resolved}
           completedByRegion={completedByRegion}
           accents={accents}
           onSelect={handleRegionChange}
         />
 
-        {/* Dossier de la nación activa */}
-        <RegionShowcase
-          region={region}
-          accent={accent}
-          zoneAccent={zoneAccent}
-          completedCount={regionDone}
-          onSelectZone={setZone}
-          activeZone={zone}
-          onResetRegion={() => {
-            const removedIds = region.quests
-              .filter(q => isCompleted(q.id))
-              .map(q => q.id);
-            resetRegion(region.quests.map(q => q.id));
-            resetPagination();
-            if (removedIds.length > 0) {
-              setUndoState({ regionName: region.name, ids: removedIds });
-            }
-          }}
-        />
+        {/* Dossier de la nación activa (oculto en modo búsqueda global para enfocar resultados) */}
+        {scope === 'region' && (
+          <RegionShowcase
+            region={region}
+            accent={accent}
+            zoneAccent={zoneAccent}
+            completedCount={regionDone}
+            onResetRegion={handleResetRegion}
+          />
+        )}
 
-        {/* Consola de búsqueda, filtros de estado y sub-zonas */}
+        {/* Consola única de búsqueda (región o global), estado y sub-zonas */}
         <FilterBar
           search={search}
           zone={zone}
           zones={region.zones}
+          regionName={region.name}
+          scope={scope}
           color={accent}
+          zoneAccent={zoneAccent}
           visible={visibleQuests.length}
           total={statusFiltered.length}
-          onSearch={setSearch}
-          onZone={setZone}
+          onSearch={handleSearchChange}
+          onZone={handleZoneChange}
+          onScopeChange={handleScopeChange}
           onReset={handleResetAll}
           statusFilter={statusFilter}
-          onStatusFilter={setStatusFilter}
+          onStatusFilter={handleStatusChange}
         />
 
         {/* Catálogo de tarjetas de misión */}
         {statusFiltered.length > 0 ? (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-              {visibleQuests.map(q => (
-                <QuestCard
-                  key={q.id}
-                  quest={q}
-                  color={accent}
-                  completed={isCompleted(q.id)}
-                  onToggle={toggle}
-                  onOpen={setSelected}
-                />
-              ))}
+              {visibleQuests.map((q) => {
+                const cardColor = accents[q.regionId] ?? accent;
+                return (
+                  <QuestCard
+                    key={q.id}
+                    quest={q}
+                    color={cardColor}
+                    completed={isCompleted(q.id)}
+                    regionLabel={scope === 'all' ? q.regionName : undefined}
+                    onToggle={toggle}
+                    onOpen={handleOpenQuest}
+                  />
+                );
+              })}
             </div>
 
             {/* Expansión incremental accesible de misiones */}
@@ -210,42 +376,71 @@ export default function App() {
                   }}
                 >
                   <span>Cargar más misiones ({remainingCount} restantes)</span>
-                  <ChevronDown size={16} />
+                  <ChevronDown size={16} aria-hidden="true" />
                 </button>
               </div>
             )}
           </>
         ) : (
-          /* Estado vacío de alta fidelidad */
-          <div className="text-center py-24 px-6 rounded-3xl border border-border-subtle bg-surface-raised/90 md:bg-surface-raised/60 md:backdrop-blur-md max-w-lg mx-auto">
+          /* Estado vacío accesible */
+          <div
+            role="status"
+            className="text-center py-24 px-6 rounded-3xl border border-border-subtle bg-surface-raised/90 md:bg-surface-raised/60 md:backdrop-blur-md max-w-lg mx-auto"
+          >
             <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-surface-sunken flex items-center justify-center border border-border-subtle text-fg-subtle">
-              <SearchX size={28} />
+              <SearchX size={28} aria-hidden="true" />
             </div>
             <h3 className="font-display font-bold text-xl text-fg mb-2">
               Sin misiones encontradas
             </h3>
             <p className="text-fg-subtle text-sm leading-relaxed mb-6">
-              No hay coincidencias para los filtros o el término de búsqueda actual en{' '}
-              <strong className="text-fg">{region.name}</strong>.
+              {scope === 'all' ? (
+                <>No hay coincidencias en ninguna de las 6 regiones para los filtros actuales.</>
+              ) : (
+                <>
+                  No hay coincidencias para los filtros o el término de búsqueda actual en{' '}
+                  <strong className="text-fg">{region.name}</strong>.
+                </>
+              )}
             </p>
-            <button
-              type="button"
-              onClick={handleResetAll}
-              className="px-6 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider border cursor-pointer transition-all duration-200"
-              style={{
-                backgroundColor: accent + '1f',
-                borderColor: accent + '60',
-                color: accent,
-              }}
-            >
-              Restablecer todos los filtros
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleResetAll}
+                className="min-h-[42px] px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider border cursor-pointer transition-all duration-200"
+                style={{
+                  backgroundColor: accent + '1f',
+                  borderColor: accent + '60',
+                  color: accent,
+                }}
+              >
+                Restablecer filtros
+              </button>
+              {scope === 'region' && search.trim() !== '' && (
+                <button
+                  type="button"
+                  onClick={() => handleScopeChange('all')}
+                  className="min-h-[42px] px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider border border-border-subtle bg-surface-sunken text-fg hover:bg-surface cursor-pointer transition-all duration-200"
+                >
+                  Buscar en las 6 regiones
+                </button>
+              )}
+            </div>
           </div>
         )}
       </main>
 
-      {/* Pie de página con créditos oficiales y estética editorial */}
-      <Footer />
+      {/* Pie de página con controles discretos de Exportar / Importar JSON */}
+      <Footer
+        backupSlot={
+          <ProgressBackupControls
+            completedIds={completedIdList}
+            validQuestIds={VALID_QUEST_IDS}
+            accentColor={accent}
+            onImport={replaceAll}
+          />
+        }
+      />
 
       {/* Aviso temporal con opción de deshacer al reiniciar una región */}
       {undoState && (
@@ -289,14 +484,14 @@ export default function App() {
         </div>
       )}
 
-      {/* Códice / Modal de misión interactivo */}
+      {/* Códice / Modal de misión interactivo accesible */}
       <QuestModal
-        quest={selected}
-        color={accent}
-        regionName={region.name}
-        completed={selected ? isCompleted(selected.id) : false}
+        quest={selectedQuest}
+        color={modalAccent}
+        regionName={modalRegionName}
+        completed={selectedQuest ? isCompleted(selectedQuest.id) : false}
         onToggle={toggle}
-        onClose={() => setSelected(null)}
+        onClose={handleCloseModal}
       />
     </div>
   );

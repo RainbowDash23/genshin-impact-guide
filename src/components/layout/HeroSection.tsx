@@ -10,7 +10,6 @@ interface HeroSectionProps {
   totalCount: number;
   totalRegions: number;
   accentColor: string;
-  activeRegionName?: string;
 }
 
 export function HeroSection({
@@ -36,10 +35,10 @@ export function HeroSection({
         </span>
       </h1>
 
-      {/* Subtítulo ajustado por el usuario */}
+      {/* Subtítulo coherente con las regiones disponibles */}
       <p className="text-fg-muted text-base sm:text-xl max-w-2xl mx-auto leading-relaxed font-normal mb-10">
-        Rastrea cada encargo, descubre los misterios ocultos de las siete naciones
-        y completa tu viaje por Teyvat.
+        Rastrea cada encargo, descubre los misterios ocultos de las {totalRegions} naciones
+        disponibles y completa tu viaje por Teyvat.
       </p>
 
       {/* Grid de métricas en tarjetas de cristal con contadores animados */}

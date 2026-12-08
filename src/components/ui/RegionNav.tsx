@@ -1,16 +1,17 @@
 // ─────────────────────────────────────────────────────────────
 //  components/ui/RegionNav.tsx
-//  Navegador de alta costura entre las regiones de Teyvat.
-//  Diseño estilo atlas de reinos con emblemas nítidos,
-//  anillos de progreso por nación y respuesta táctil prémium.
+//  Navegador entre las regiones de Teyvat con emblemas ligeros,
+//  progreso por nación, precarga bajo demanda y foco accesible.
 // ─────────────────────────────────────────────────────────────
 import type { Region } from '../../types/quest';
 import type { ResolvedTheme } from '../../types/theme';
+import type { SearchScope } from '../../lib/urlState';
 import { preloadRegionBackground } from '../../lib/backgroundPreloader';
 
 interface RegionNavProps {
   regions: Region[];
   activeId: string;
+  scope: SearchScope;
   theme: ResolvedTheme;
   completedByRegion: Record<string, number>;
   accents: Record<string, string>;
@@ -20,6 +21,7 @@ interface RegionNavProps {
 export function RegionNav({
   regions,
   activeId,
+  scope,
   theme,
   completedByRegion,
   accents,
@@ -27,13 +29,12 @@ export function RegionNav({
 }: RegionNavProps) {
   return (
     <div className="relative mb-10">
-      {/* Contenedor con barra de desplazamiento oculta y soporte de arrastre/touch */}
       <nav
-        aria-label="Selección de Naciones de Teyvat"
+        aria-label="Selección de naciones de Teyvat"
         className="flex items-center gap-3 overflow-x-auto py-2 px-1 scrollbar-none"
       >
-        {regions.map(r => {
-          const isActive = r.id === activeId;
+        {regions.map((r) => {
+          const isActive = scope === 'region' && r.id === activeId;
           const done = completedByRegion[r.id] ?? 0;
           const total = r.quests.length;
           const pct = total > 0 ? Math.round((done / total) * 100) : 0;
@@ -49,16 +50,18 @@ export function RegionNav({
               aria-current={isActive ? 'true' : undefined}
               className={`group relative flex items-center gap-3 px-4 sm:px-5 py-3 rounded-2xl border text-sm
                          transition-all duration-300 flex-shrink-0 cursor-pointer text-left
-                         ${isActive
-                  ? 'shadow-lg scale-[1.02] bg-surface-raised/95 md:bg-surface-raised md:backdrop-blur-md'
-                  : 'bg-surface-raised/85 md:bg-surface-raised/60 hover:bg-surface-raised/95 border-border-subtle hover:border-border-subtle/80 hover:-translate-y-0.5'
-                }`}
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/70
+                         ${
+                           isActive
+                             ? 'shadow-lg scale-[1.02] bg-surface-raised/95 md:bg-surface-raised md:backdrop-blur-md'
+                             : 'bg-surface-raised/85 md:bg-surface-raised/60 hover:bg-surface-raised/95 border-border-subtle hover:border-border-subtle/80 hover:-translate-y-0.5'
+                         }`}
               style={
                 isActive
                   ? {
-                    borderColor: accent + '80',
-                    boxShadow: `0 8px 24px -6px ${accent}33`,
-                  }
+                      borderColor: accent + '80',
+                      boxShadow: `0 8px 24px -6px ${accent}33`,
+                    }
                   : undefined
               }
             >
@@ -85,15 +88,13 @@ export function RegionNav({
 
               {/* Nombre y progreso */}
               <div className="flex flex-col min-w-0 pr-1">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`font-bold tracking-tight text-sm transition-colors ${isActive ? 'text-fg' : 'text-fg-muted group-hover:text-fg'
-                      }`}
-                  >
-                    {r.name}
-                  </span>
-
-                </div>
+                <span
+                  className={`font-bold tracking-tight text-sm transition-colors ${
+                    isActive ? 'text-fg' : 'text-fg-muted group-hover:text-fg'
+                  }`}
+                >
+                  {r.name}
+                </span>
 
                 <div className="flex items-center gap-1.5 text-[11px] text-fg-subtle">
                   <span>
@@ -116,6 +117,7 @@ export function RegionNav({
               {/* Barra inferior activa */}
               {isActive && (
                 <div
+                  aria-hidden="true"
                   className="absolute bottom-0 left-4 right-4 h-0.5 rounded-full"
                   style={{
                     backgroundColor: accent,

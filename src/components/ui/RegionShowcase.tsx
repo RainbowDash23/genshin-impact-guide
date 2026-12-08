@@ -1,11 +1,12 @@
 // ─────────────────────────────────────────────────────────────
 //  components/ui/RegionShowcase.tsx
 //  Dossier editorial de la nación activa.
-//  Presentación majestuosa con heráldica, descripción inmersiva,
-//  chips de expedición de sub-zonas y panel estadístico reactivo.
+//  Heráldica, descripción, métricas accesibles (role="progressbar")
+//  y reinicio seguro en dos pasos. Las sub-zonas se gestionan en
+//  FilterBar para mantener una sola barra cohesiva sin duplicación.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react';
-import { RotateCcw, Compass, MapPin, AlertTriangle } from 'lucide-react';
+import { RotateCcw, Compass, AlertTriangle, Map } from 'lucide-react';
 import type { Region } from '../../types/quest';
 import { AnimatedCounter } from './AnimatedCounter';
 
@@ -14,8 +15,6 @@ interface RegionShowcaseProps {
   accent: string;
   zoneAccent: string;
   completedCount: number;
-  onSelectZone: (zone: string) => void;
-  activeZone: string;
   onResetRegion: () => void;
 }
 
@@ -24,8 +23,6 @@ export function RegionShowcase({
   accent,
   zoneAccent,
   completedCount,
-  onSelectZone,
-  activeZone,
   onResetRegion,
 }: RegionShowcaseProps) {
   const [confirmingReset, setConfirmingReset] = useState(false);
@@ -39,21 +36,22 @@ export function RegionShowcase({
   const pct = total > 0 ? Math.round((completedCount / total) * 100) : 0;
 
   return (
-    <div
+    <section
+      aria-labelledby="active-region-heading"
       className="relative rounded-3xl border border-border-subtle bg-surface-raised/95 md:bg-surface-raised/85 md:backdrop-blur-xl p-6 sm:p-8 lg:p-10 mb-10 overflow-hidden shadow-xl transition-colors duration-500"
       style={{
         borderColor: accent + '45',
         backgroundImage: `radial-gradient(circle at 100% 0%, ${accent}12 0%, transparent 60%)`,
       }}
     >
-      {/* Resplandor ambiental de fondo (solo en escritorio para evitar sobre-dibujo GPU en móvil) */}
+      {/* Resplandor ambiental de fondo (solo escritorio para evitar sobre-dibujo GPU en móvil) */}
       <div
+        aria-hidden="true"
         className="hidden md:block absolute -top-24 -right-24 w-80 h-80 rounded-full blur-3xl opacity-20 pointer-events-none"
         style={{ backgroundColor: accent }}
       />
 
       <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-        
         {/* Cabecera heráldica y descripción */}
         <div className="flex flex-col sm:flex-row items-start gap-6 max-w-2xl">
           {/* Medallón heráldico regional (Above-The-Fold: decoding async sin lazy para LCP óptimo) */}
@@ -75,7 +73,7 @@ export function RegionShowcase({
           </div>
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1.5">
+            <div className="flex items-center gap-2 flex-wrap mb-1.5">
               <span
                 className="text-[11px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-md border"
                 style={{
@@ -86,59 +84,38 @@ export function RegionShowcase({
               >
                 Nación de {region.element.toUpperCase()}
               </span>
-              <span className="text-fg-subtle text-xs">· Territorio de Teyvat</span>
+              <span
+                className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md border"
+                style={{
+                  backgroundColor: accent + '12',
+                  color: zoneAccent,
+                  borderColor: accent + '30',
+                }}
+              >
+                <Map size={11} aria-hidden="true" />
+                {region.zones.length} sub-zonas
+              </span>
             </div>
 
             <h2
+              id="active-region-heading"
               className="font-display font-black text-3xl sm:text-4xl lg:text-5xl tracking-tight leading-none mb-3"
               style={{ color: accent }}
             >
               {region.name}
             </h2>
 
-            <p className="text-fg-muted text-sm sm:text-base leading-relaxed font-light mb-5">
+            <p className="text-fg-muted text-sm sm:text-base leading-relaxed font-normal">
               {region.description}
             </p>
-
-            {/* Sub-zonas de expedición (clicables para filtrar rápido) */}
-            <div>
-              <span className="text-[11px] uppercase tracking-wider font-semibold text-fg-subtle block mb-2">
-                Sub-zonas Explorables:
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {region.zones.map(z => {
-                  const isCurrent = activeZone === z;
-                  return (
-                    <button
-                      key={z}
-                      onClick={() => onSelectZone(isCurrent ? 'all' : z)}
-                      className={`text-xs px-3 py-1.5 rounded-xl font-medium border transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
-                        isCurrent
-                          ? 'shadow-sm font-semibold scale-105'
-                          : 'hover:bg-surface-sunken/80'
-                      }`}
-                      style={{
-                        backgroundColor: isCurrent ? accent + '2e' : accent + '12',
-                        color: zoneAccent,
-                        borderColor: isCurrent ? accent + '80' : accent + '30',
-                      }}
-                      title={`Filtrar misiones de ${z}`}
-                    >
-                      <MapPin size={11} />
-                      {z}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         </div>
 
         {/* Panel de estadísticas de la región */}
         <div className="lg:w-80 flex flex-col gap-4 p-6 rounded-2xl border border-border-subtle bg-surface-sunken/90 md:bg-surface-sunken/70 md:backdrop-blur-md">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs uppercase font-bold tracking-wider text-fg-subtle flex items-center gap-1.5">
-              <Compass size={13} style={{ color: accent }} />
+              <Compass size={13} aria-hidden="true" style={{ color: accent }} />
               Estado de la Nación
             </span>
             <span
@@ -149,8 +126,16 @@ export function RegionShowcase({
             </span>
           </div>
 
-          {/* Barra de progreso de la región */}
-          <div className="w-full h-2.5 bg-surface rounded-full overflow-hidden border border-border-subtle/40 p-0.5">
+          {/* Barra de progreso accesible de la región */}
+          <div
+            role="progressbar"
+            aria-label={`Progreso en ${region.name}`}
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuetext={`${completedCount} de ${total} misiones completadas en ${region.name} (${pct}%)`}
+            className="w-full h-2.5 bg-surface rounded-full overflow-hidden border border-border-subtle/40 p-0.5"
+          >
             <div
               className="h-full rounded-full transition-all duration-700 ease-out"
               style={{
@@ -229,8 +214,7 @@ export function RegionShowcase({
             </div>
           )}
         </div>
-
       </div>
-    </div>
+    </section>
   );
 }

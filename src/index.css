@@ -83,6 +83,12 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Indicador de foco teclado siempre visible (WCAG 2.2 AA) */
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
 /* Tipografía de títulos hero y heráldica */
 .font-display {
   font-family: 'Nunito', sans-serif;

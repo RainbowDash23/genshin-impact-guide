@@ -1,7 +1,11 @@
 /// <reference types="vite/client" />
 
-// Permite importar imágenes .png en TypeScript sin error
-declare module '*.png' {
+declare module '*.webp' {
+  const src: string;
+  export default src;
+}
+
+declare module '*.avif' {
   const src: string;
   export default src;
 }

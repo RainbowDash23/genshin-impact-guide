@@ -1,8 +1,7 @@
 // ─────────────────────────────────────────────────────────────
 //  components/layout/Header.tsx
-//  Barra superior fija de alta gama con efecto de cristal satinado,
-//  identidad de marca renovada, seguimiento numérico animado
-//  y controles temáticos.
+//  Barra superior fija con identidad de marca, progreso global
+//  accesible (role="progressbar") y controles de tema.
 // ─────────────────────────────────────────────────────────────
 import type { ReactNode } from 'react';
 import { Compass } from 'lucide-react';
@@ -33,13 +32,12 @@ export function Header({ completedCount, totalCount, accentColor, children }: He
                 boxShadow: `0 0 20px -4px ${accentColor}33`,
               }}
             >
-              {/* Icono de astrolabio/brújula con aura reactiva */}
               <Compass
                 size={22}
+                aria-hidden="true"
                 className="transition-transform duration-500 group-hover:rotate-45"
                 style={{ color: accentColor }}
               />
-
             </div>
 
             <div className="min-w-0 flex flex-col justify-center">
@@ -47,7 +45,6 @@ export function Header({ completedCount, totalCount, accentColor, children }: He
                 <span className="font-display font-bold text-fg text-sm sm:text-base lg:text-lg tracking-tight sm:tracking-wider truncate">
                   GENSHIN QUEST GUIDE
                 </span>
-
               </div>
               <span className="text-fg-subtle text-xs tracking-wide hidden sm:block">
                 Compendio de Misiones de Mundo
@@ -56,8 +53,8 @@ export function Header({ completedCount, totalCount, accentColor, children }: He
           </div>
 
           {/* Métricas de Progreso y Controles */}
-          <div className="flex items-center gap-3 sm:gap-6 flex-shrink-0">
-            {/* Medidor de maestría global */}
+          <div className="flex items-center gap-2.5 sm:gap-6 flex-shrink-0">
+            {/* Medidor de maestría global en escritorio */}
             <div className="hidden sm:flex items-center gap-3 bg-surface-sunken/60 border border-border-subtle px-3.5 py-1.5 rounded-xl">
               <div className="text-right">
                 <div className="text-[11px] font-medium text-fg-subtle leading-tight">
@@ -69,8 +66,16 @@ export function Header({ completedCount, totalCount, accentColor, children }: He
                 </div>
               </div>
 
-              {/* Barra de progreso de cristal */}
-              <div className="w-20 lg:w-28 h-2 bg-surface rounded-full overflow-hidden border border-border-subtle/50 p-0.5">
+              {/* Barra de progreso accesible */}
+              <div
+                role="progressbar"
+                aria-label="Progreso global de misiones"
+                aria-valuenow={pct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuetext={`${completedCount} de ${totalCount} misiones completadas (${pct}%)`}
+                className="w-20 lg:w-28 h-2 bg-surface rounded-full overflow-hidden border border-border-subtle/50 p-0.5"
+              >
                 <div
                   className="h-full rounded-full transition-all duration-700 ease-out"
                   style={{

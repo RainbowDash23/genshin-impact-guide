@@ -3,7 +3,7 @@
 //  Gestiona la carga progresiva de elementos en lotes para
 //  reducir la densidad inicial de nodos en el DOM.
 //  Ajusta el tamaño de lote según el breakpoint (12 en móvil/tablet,
-//  18 en escritorio) y expone controles de carga y reinicio.
+//  18 en escritorio) y mantiene coherencia al cambiar de viewport.
 // ─────────────────────────────────────────────────────────────
 import { useState, useEffect, useCallback, useRef } from 'react';
 
@@ -22,11 +22,13 @@ export interface UseProgressivePaginationReturn {
 }
 
 const DESKTOP_QUERY = '(min-width: 1024px)';
-const DESKTOP_BATCH = 18;
-const MOBILE_BATCH = 12;
+export const DESKTOP_BATCH = 18;
+export const MOBILE_BATCH = 12;
 
 function getBatchSize(): number {
-  if (typeof window === 'undefined') return MOBILE_BATCH;
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return MOBILE_BATCH;
+  }
   return window.matchMedia(DESKTOP_QUERY).matches ? DESKTOP_BATCH : MOBILE_BATCH;
 }
 
@@ -37,14 +39,19 @@ export function useProgressivePagination({
   const [batchSize, setBatchSize] = useState<number>(getBatchSize);
   const [visibleCount, setVisibleCount] = useState<number>(getBatchSize);
 
-  // Escucha cambios en el media query de escritorio para actualizar el lote
-  // sin contraer los elementos ya desplegados.
+  // Sincroniza el tamaño de lote al cruzar el breakpoint desktop/móvil:
+  // si crece a desktop amplía al menos hasta el lote inicial de escritorio
+  // sin contraer elementos que el usuario ya desplegó.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
 
     const mql = window.matchMedia(DESKTOP_QUERY);
     const handleChange = (e: MediaQueryListEvent) => {
-      setBatchSize(e.matches ? DESKTOP_BATCH : MOBILE_BATCH);
+      const nextBatch = e.matches ? DESKTOP_BATCH : MOBILE_BATCH;
+      setBatchSize(nextBatch);
+      setVisibleCount((prev) => Math.max(prev, nextBatch));
     };
 
     mql.addEventListener('change', handleChange);
@@ -53,13 +60,10 @@ export function useProgressivePagination({
     };
   }, []);
 
-  // Reinicio explícito de la paginación al tamaño de lote inicial
   const resetPagination = useCallback(() => {
-    setVisibleCount(getBatchSize());
-  }, []);
+    setVisibleCount(batchSize);
+  }, [batchSize]);
 
-  // Vigila las dependencias de reinicio (región, búsqueda, zona)
-  // y restaura la paginación al lote inicial cuando alguno de sus valores cambie.
   const prevDepsRef = useRef<readonly unknown[] | undefined>(resetDependencies);
 
   useEffect(() => {
@@ -72,22 +76,21 @@ export function useProgressivePagination({
       resetDependencies.some((dep, i) => !Object.is(dep, prevDeps[i]));
 
     if (hasChanged) {
-      setVisibleCount(getBatchSize());
+      setVisibleCount(batchSize);
     }
     prevDepsRef.current = resetDependencies;
-  }, [resetDependencies]);
+  }, [resetDependencies, batchSize]);
 
-  // Carga un lote adicional conservando la posición de desplazamiento
   const loadMore = useCallback(() => {
-    setVisibleCount(prev => prev + batchSize);
-  }, [batchSize]);
+    setVisibleCount((prev) => Math.min(totalItems, prev + batchSize));
+  }, [batchSize, totalItems]);
 
-  // Valores derivados puros
-  const hasMore = visibleCount < totalItems;
-  const remainingCount = Math.max(0, totalItems - visibleCount);
+  const effectiveVisible = Math.min(visibleCount, totalItems);
+  const hasMore = effectiveVisible < totalItems;
+  const remainingCount = Math.max(0, totalItems - effectiveVisible);
 
   return {
-    visibleCount,
+    visibleCount: effectiveVisible,
     batchSize,
     hasMore,
     remainingCount,

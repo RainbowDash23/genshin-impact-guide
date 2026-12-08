@@ -1,17 +1,18 @@
 // ─────────────────────────────────────────────────────────────
 //  components/layout/Background.tsx
 //  Fondo ambiental de doble capa con render inmediato en móvil:
-//  - Degradado ambiental instantáneo mientras decodifica el WebP.
-//  - Elemento <img> real con fetchPriority="high" y decoding="async".
-//  - Variante compacta (960px) en móvil / saveData para fluidez GPU.
+//  - Degradado ambiental instantáneo mientras decodifica la imagen.
+//  - <picture> con AVIF prioritario + fallback WebP y variantes
+//    compactas (800px) en móvil / saveData para fluidez GPU.
 //  - Transición compuesta únicamente en GPU (opacity + translateZ).
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState } from 'react';
+import { getBackgroundAsset, type BackgroundAsset } from '../../assets/index';
 import {
-  getOptimalBackgroundSrc,
   isCompactViewport,
   isImageLoaded,
-  preloadImage,
+  markImageLoaded,
+  preloadOptimalBackground,
   scheduleIdleRegionPreload,
   shouldConserveData,
 } from '../../lib/backgroundPreloader';
@@ -24,7 +25,9 @@ interface BackgroundProps {
 
 interface Layer {
   id: number;
-  src: string;
+  key: string;
+  asset: BackgroundAsset;
+  compact: boolean;
   visible: boolean;
   isPrimary: boolean;
 }
@@ -46,6 +49,10 @@ function getAmbientGradient(regionId: string, theme: ResolvedTheme): string {
   return `radial-gradient(ellipse 85% 60% at 50% 0%, rgb(${glow} / 0.22), transparent 70%), linear-gradient(180deg, #0b101d 0%, #060911 100%)`;
 }
 
+function getLayerKey(asset: BackgroundAsset, compact: boolean): string {
+  return `${compact ? 'm' : 'd'}:${asset.avif}`;
+}
+
 export function Background({ regionId, theme }: BackgroundProps) {
   const [compact, setCompact] = useState<boolean>(
     () => isCompactViewport() || shouldConserveData(),
@@ -60,18 +67,23 @@ export function Background({ regionId, theme }: BackgroundProps) {
     return () => mq.removeEventListener('change', update);
   }, []);
 
-  const targetSrc = getOptimalBackgroundSrc(regionId, theme, compact);
+  const targetAsset = getBackgroundAsset(regionId, theme);
+  const targetKey = getLayerKey(targetAsset, compact);
 
   const idCounter = useRef(1);
-  const targetSrcRef = useRef(targetSrc);
-  targetSrcRef.current = targetSrc;
-  const lastRenderedSrcRef = useRef(targetSrc);
+  const targetKeyRef = useRef(targetKey);
+  targetKeyRef.current = targetKey;
+  const lastRenderedKeyRef = useRef(targetKey);
 
   const [layers, setLayers] = useState<Layer[]>(() => [
     {
       id: 1,
-      src: targetSrc,
-      visible: isImageLoaded(targetSrc),
+      key: targetKey,
+      asset: targetAsset,
+      compact,
+      visible:
+        isImageLoaded(compact ? targetAsset.mobileAvif : targetAsset.avif) ||
+        isImageLoaded(compact ? targetAsset.mobileWebp : targetAsset.webp),
       isPrimary: true,
     },
   ]);
@@ -81,23 +93,30 @@ export function Background({ regionId, theme }: BackgroundProps) {
     let active = true;
     let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
 
-    if (targetSrc === lastRenderedSrcRef.current) {
+    if (targetKey === lastRenderedKeyRef.current) {
       return;
     }
 
-    void preloadImage(targetSrc, { priority: 'high' }).then((ok) => {
-      if (!active || !ok || targetSrcRef.current !== targetSrc) return;
+    void preloadOptimalBackground(regionId, theme, compact, 'high').then((ok) => {
+      if (!active || !ok || targetKeyRef.current !== targetKey) return;
 
-      lastRenderedSrcRef.current = targetSrc;
+      lastRenderedKeyRef.current = targetKey;
       const newLayerId = ++idCounter.current;
 
       setLayers((prev) => {
-        if (prev.length > 0 && prev[prev.length - 1].src === targetSrc) {
-          return prev.map((l) => (l.src === targetSrc ? { ...l, visible: true } : l));
+        if (prev.length > 0 && prev[prev.length - 1].key === targetKey) {
+          return prev.map((l) => (l.key === targetKey ? { ...l, visible: true } : l));
         }
         return [
           ...prev.slice(-1),
-          { id: newLayerId, src: targetSrc, visible: false, isPrimary: false },
+          {
+            id: newLayerId,
+            key: targetKey,
+            asset: targetAsset,
+            compact,
+            visible: false,
+            isPrimary: false,
+          },
         ];
       });
 
@@ -125,7 +144,7 @@ export function Background({ regionId, theme }: BackgroundProps) {
       active = false;
       if (cleanupTimer) clearTimeout(cleanupTimer);
     };
-  }, [targetSrc]);
+  }, [regionId, theme, compact, targetAsset, targetKey]);
 
   // Precarga en idle solo del tema oscuro en escritorio (nunca bloquea móvil ni tema inactivo)
   useEffect(() => {
@@ -141,29 +160,49 @@ export function Background({ regionId, theme }: BackgroundProps) {
       }}
       aria-hidden="true"
     >
-      {/* Capas de imagen reales con fetchPriority="high" y crossfade compuesto en GPU */}
+      {/* Capas <picture> (AVIF + fallback WebP) con crossfade compuesto en GPU */}
       {layers.map((layer) => (
-        <img
-          key={layer.id}
-          src={layer.src}
-          alt=""
-          aria-hidden="true"
-          decoding="async"
-          fetchPriority={layer.isPrimary ? 'high' : 'auto'}
-          onLoad={() => {
-            if (!layer.visible) {
-              setLayers((prev) =>
-                prev.map((l) => (l.id === layer.id ? { ...l, visible: true } : l)),
-              );
+        <picture key={layer.id} className="absolute inset-0 block w-full h-full">
+          <source
+            type="image/avif"
+            srcSet={
+              layer.compact
+                ? layer.asset.mobileAvif
+                : `${layer.asset.mobileAvif} 800w, ${layer.asset.avif} 1600w`
             }
-          }}
-          className="absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500 ease-out"
-          style={{
-            opacity: layer.visible ? 1 : 0,
-            willChange: 'opacity',
-            transform: 'translateZ(0)',
-          }}
-        />
+            sizes="100vw"
+          />
+          <source
+            type="image/webp"
+            srcSet={
+              layer.compact
+                ? layer.asset.mobileWebp
+                : `${layer.asset.mobileWebp} 800w, ${layer.asset.webp} 1600w`
+            }
+            sizes="100vw"
+          />
+          <img
+            src={layer.compact ? layer.asset.mobileWebp : layer.asset.webp}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            fetchPriority={layer.isPrimary ? 'high' : 'auto'}
+            onLoad={(e) => {
+              markImageLoaded(e.currentTarget.currentSrc || e.currentTarget.src);
+              if (!layer.visible) {
+                setLayers((prev) =>
+                  prev.map((l) => (l.id === layer.id ? { ...l, visible: true } : l)),
+                );
+              }
+            }}
+            className="w-full h-full object-cover object-center transition-opacity duration-500 ease-out"
+            style={{
+              opacity: layer.visible ? 1 : 0,
+              willChange: 'opacity',
+              transform: 'translateZ(0)',
+            }}
+          />
+        </picture>
       ))}
 
       {/* Velo del tema: garantiza legibilidad y contraste óptimo */}
