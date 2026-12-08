@@ -5,7 +5,7 @@
 //  y reinicio seguro en dos pasos. Las sub-zonas se gestionan en
 //  FilterBar para mantener una sola barra cohesiva sin duplicación.
 // ─────────────────────────────────────────────────────────────
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { RotateCcw, Compass, AlertTriangle, Map } from 'lucide-react';
 import type { Region } from '../../types/quest';
 import { AnimatedCounter } from './AnimatedCounter';
@@ -25,11 +25,9 @@ export function RegionShowcase({
   completedCount,
   onResetRegion,
 }: RegionShowcaseProps) {
-  const [confirmingReset, setConfirmingReset] = useState(false);
-
-  useEffect(() => {
-    setConfirmingReset(false);
-  }, [region.id, completedCount]);
+  const [confirmingKey, setConfirmingKey] = useState<string | null>(null);
+  const currentResetKey = `${region.id}:${completedCount}`;
+  const confirmingReset = confirmingKey === currentResetKey;
 
   const total = region.quests.length;
   const pending = total - completedCount;
@@ -119,7 +117,7 @@ export function RegionShowcase({
               Estado de la Nación
             </span>
             <span
-              className="text-xs font-bold px-2 py-0.5 rounded-md"
+              className="text-xs font-bold px-2 py-0.5 rounded-md whitespace-nowrap flex-shrink-0"
               style={{ backgroundColor: accent + '1c', color: accent }}
             >
               {pct}% Completada
@@ -182,7 +180,7 @@ export function RegionShowcase({
                   <div className="flex items-center justify-end gap-2">
                     <button
                       type="button"
-                      onClick={() => setConfirmingReset(false)}
+                      onClick={() => setConfirmingKey(null)}
                       className="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold border border-border-subtle bg-surface-raised text-fg hover:bg-surface-sunken transition-colors cursor-pointer"
                     >
                       Cancelar
@@ -190,7 +188,7 @@ export function RegionShowcase({
                     <button
                       type="button"
                       onClick={() => {
-                        setConfirmingReset(false);
+                        setConfirmingKey(null);
                         onResetRegion();
                       }}
                       className="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 text-white hover:bg-red-700 transition-colors cursor-pointer"
@@ -203,7 +201,7 @@ export function RegionShowcase({
                 <div className="flex justify-end">
                   <button
                     type="button"
-                    onClick={() => setConfirmingReset(true)}
+                    onClick={() => setConfirmingKey(currentResetKey)}
                     className="min-h-[36px] text-xs text-fg-subtle hover:text-fg transition-colors flex items-center gap-1.5 cursor-pointer underline underline-offset-4"
                   >
                     <RotateCcw size={12} aria-hidden="true" />

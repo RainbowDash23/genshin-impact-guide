@@ -24,6 +24,9 @@ Guía interactiva y bitácora de **misiones de mundo** de Genshin Impact para la
 
 ```bash
 pnpm dev        # Servidor de desarrollo local
+pnpm typecheck  # Verificación estricta de TypeScript (app + node)
+pnpm lint       # ESLint (TypeScript + React Hooks + jsx-a11y)
+pnpm test:run   # Suite automatizada con Vitest (incluye auditoría WCAG AA)
 pnpm build      # Verificación de tipos y build de producción
 pnpm preview    # Vista previa local del build de producción
 ```

@@ -58,11 +58,7 @@ function getInitialUrlState(): UrlAppState {
 }
 
 export default function App() {
-  const initialUrlRef = useRef<UrlAppState | null>(null);
-  if (initialUrlRef.current === null) {
-    initialUrlRef.current = getInitialUrlState();
-  }
-  const initialUrl = initialUrlRef.current;
+  const [initialUrl] = useState<UrlAppState>(getInitialUrlState);
 
   const [activeId, setActiveId] = useState<string>(initialUrl.regionId);
   const [scope, setScope] = useState<SearchScope>(initialUrl.scope);

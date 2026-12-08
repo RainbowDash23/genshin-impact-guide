@@ -72,7 +72,6 @@ export function Background({ regionId, theme }: BackgroundProps) {
 
   const idCounter = useRef(1);
   const targetKeyRef = useRef(targetKey);
-  targetKeyRef.current = targetKey;
   const lastRenderedKeyRef = useRef(targetKey);
 
   const [layers, setLayers] = useState<Layer[]>(() => [
@@ -90,6 +89,7 @@ export function Background({ regionId, theme }: BackgroundProps) {
 
   // Transición suave cuando cambia la región, el tema o el breakpoint
   useEffect(() => {
+    targetKeyRef.current = targetKey;
     let active = true;
     let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
 

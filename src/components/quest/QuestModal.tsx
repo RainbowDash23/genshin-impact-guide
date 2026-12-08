@@ -108,18 +108,20 @@ export function QuestModal({
   if (!quest) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/75 md:bg-black/70 md:backdrop-blur-sm"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Cerrar detalles de la misión"
+        onClick={onClose}
+        className="fixed inset-0 bg-black/75 md:bg-black/70 md:backdrop-blur-sm cursor-default"
+      />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="quest-modal-title"
-        className="bg-surface-raised/98 md:bg-surface-raised/95 md:backdrop-blur-xl border border-border-subtle rounded-3xl
+        className="relative z-10 bg-surface-raised/98 md:bg-surface-raised/95 md:backdrop-blur-xl border border-border-subtle rounded-3xl
                    shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto flex flex-col transition-all"
         style={{
           boxShadow: `0 25px 60px -15px rgba(0, 0, 0, 0.4), 0 0 40px -10px ${color}20`,

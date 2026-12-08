@@ -5,19 +5,23 @@
 // ─────────────────────────────────────────────────────────────
 import { useState, useEffect, useRef } from 'react';
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 export function useAnimatedCounter(targetValue: number, duration = 800): number {
   const [displayValue, setDisplayValue] = useState<number>(targetValue);
   const currentValueRef = useRef<number>(targetValue);
   const frameRef = useRef<number | null>(null);
+  const reducedMotion = prefersReducedMotion();
 
   useEffect(() => {
-    if (
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
+    if (reducedMotion) {
       currentValueRef.current = targetValue;
-      setDisplayValue(targetValue);
       return;
     }
 
@@ -53,7 +57,7 @@ export function useAnimatedCounter(targetValue: number, duration = 800): number 
         frameRef.current = null;
       }
     };
-  }, [targetValue, duration]);
+  }, [targetValue, duration, reducedMotion]);
 
-  return displayValue;
+  return reducedMotion ? targetValue : displayValue;
 }

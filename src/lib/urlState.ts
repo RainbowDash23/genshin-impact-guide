@@ -30,9 +30,14 @@ const VALID_STATUSES: ReadonlySet<StatusFilter> = new Set([
 /** Limpia caracteres de control y limita longitud para evitar abuso por URL. */
 export function sanitizeUrlQuery(raw: string | null): string {
   if (!raw) return '';
-  return raw
-    .replace(/[\u0000-\u001f\u007f]/g, '')
-    .slice(0, MAX_SEARCH_QUERY_LENGTH);
+  let clean = '';
+  for (let i = 0; i < raw.length && clean.length < MAX_SEARCH_QUERY_LENGTH; i++) {
+    const code = raw.charCodeAt(i);
+    if (code >= 0x20 && code !== 0x7f) {
+      clean += raw[i];
+    }
+  }
+  return clean;
 }
 
 export function parseUrlState(
