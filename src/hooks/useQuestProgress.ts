@@ -1,55 +1,79 @@
 // ─────────────────────────────────────────────────────────────
 //  hooks/useQuestProgress.ts
-//  Maneja el estado de "completado" con localStorage.
-//
-//  localStorage es un diccionario clave-valor del navegador.
-//  Persiste aunque cierres la pestaña, pero es por dispositivo.
-//  Guardamos los IDs completados como JSON: "[1, 5, 12]"
+//  Maneja el estado de misiones completadas desacoplado detrás
+//  de ProgressStorageAdapter (por defecto localStorage).
+//  - Sin efectos secundarios dentro de updaters de setState.
+//  - Lectura/escritura blindada con validación de IDs.
+//  - Sincronización automática entre pestañas vía evento storage.
 // ─────────────────────────────────────────────────────────────
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import {
+  localStorageProgressAdapter,
+  sanitizeQuestIds,
+  type ProgressStorageAdapter,
+} from '../lib/progressStorage';
 
-const STORAGE_KEY = 'genshin-quest-progress';
+export function useQuestProgress(
+  adapter: ProgressStorageAdapter = localStorageProgressAdapter,
+) {
+  const [completed, setCompleted] = useState<Set<number>>(
+    () => new Set(adapter.load()),
+  );
 
-function loadFromStorage(): Set<number> {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return new Set();
-    return new Set(JSON.parse(raw) as number[]);
-  } catch {
-    return new Set();
-  }
-}
+  // Evita escribir en el montaje inicial o re-escribir un cambio recién llegado de otra pestaña
+  const skipNextSaveRef = useRef(true);
 
-function saveToStorage(ids: Set<number>) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify([...ids]));
-}
+  useEffect(() => {
+    if (skipNextSaveRef.current) {
+      skipNextSaveRef.current = false;
+      return;
+    }
+    adapter.save([...completed]);
+  }, [completed, adapter]);
 
-export function useQuestProgress() {
-  const [completed, setCompleted] = useState<Set<number>>(loadFromStorage);
+  useEffect(() => {
+    if (!adapter.subscribe) return;
+    return adapter.subscribe((incomingIds) => {
+      skipNextSaveRef.current = true;
+      setCompleted(new Set(sanitizeQuestIds(incomingIds)));
+    });
+  }, [adapter]);
 
   const toggle = useCallback((id: number) => {
-    setCompleted(prev => {
+    setCompleted((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
-      saveToStorage(next);
       return next;
     });
   }, []);
 
   const isCompleted = useCallback(
     (id: number) => completed.has(id),
-    [completed]
+    [completed],
   );
 
   const resetRegion = useCallback((questIds: number[]) => {
-    setCompleted(prev => {
+    setCompleted((prev) => {
       const next = new Set(prev);
-      questIds.forEach(id => next.delete(id));
-      saveToStorage(next);
+      questIds.forEach((id) => next.delete(id));
       return next;
     });
   }, []);
 
-  return { completed, toggle, isCompleted, resetRegion };
+  const restoreIds = useCallback((questIds: number[]) => {
+    const clean = sanitizeQuestIds(questIds);
+    if (clean.length === 0) return;
+    setCompleted((prev) => {
+      const next = new Set(prev);
+      clean.forEach((id) => next.add(id));
+      return next;
+    });
+  }, []);
+
+  const replaceAll = useCallback((questIds: number[]) => {
+    setCompleted(new Set(sanitizeQuestIds(questIds)));
+  }, []);
+
+  return { completed, toggle, isCompleted, resetRegion, restoreIds, replaceAll };
 }

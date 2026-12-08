@@ -44,7 +44,7 @@ export function HeroSection({
 
       {/* Grid de métricas en tarjetas de cristal con contadores animados */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-5 rounded-2xl bg-surface-raised/75 border border-border-subtle backdrop-blur-md text-left transition-all duration-300 hover:border-border-subtle/80 hover:-translate-y-0.5">
+        <div className="p-5 rounded-2xl bg-surface-raised/92 md:bg-surface-raised/75 border border-border-subtle md:backdrop-blur-md text-left transition-all duration-300 hover:border-border-subtle/80 hover:-translate-y-0.5">
           <span className="text-xs uppercase font-bold tracking-wider text-fg-subtle block mb-2">
             Misiones Listadas
           </span>
@@ -54,7 +54,7 @@ export function HeroSection({
           <span className="text-[11px] text-fg-subtle mt-1 block">Catálogo verificado</span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-surface-raised/75 border border-border-subtle backdrop-blur-md text-left transition-all duration-300 hover:border-border-subtle/80 hover:-translate-y-0.5">
+        <div className="p-5 rounded-2xl bg-surface-raised/92 md:bg-surface-raised/75 border border-border-subtle md:backdrop-blur-md text-left transition-all duration-300 hover:border-border-subtle/80 hover:-translate-y-0.5">
           <span className="text-xs uppercase font-bold tracking-wider text-fg-subtle block mb-2">
             Completadas
           </span>
@@ -64,7 +64,7 @@ export function HeroSection({
           <span className="text-[11px] text-fg-subtle mt-1 block">Guardado en tiempo real</span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-surface-raised/75 border border-border-subtle backdrop-blur-md text-left transition-all duration-300 hover:border-border-subtle/80 hover:-translate-y-0.5">
+        <div className="p-5 rounded-2xl bg-surface-raised/92 md:bg-surface-raised/75 border border-border-subtle md:backdrop-blur-md text-left transition-all duration-300 hover:border-border-subtle/80 hover:-translate-y-0.5">
           <span className="text-xs uppercase font-bold tracking-wider text-fg-subtle block mb-2">
             Progreso Global
           </span>
@@ -74,7 +74,7 @@ export function HeroSection({
           <span className="text-[11px] text-fg-subtle mt-1 block">De la odisea de Teyvat</span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-surface-raised/75 border border-border-subtle backdrop-blur-md text-left transition-all duration-300 hover:border-border-subtle/80 hover:-translate-y-0.5">
+        <div className="p-5 rounded-2xl bg-surface-raised/92 md:bg-surface-raised/75 border border-border-subtle md:backdrop-blur-md text-left transition-all duration-300 hover:border-border-subtle/80 hover:-translate-y-0.5">
           <span className="text-xs uppercase font-bold tracking-wider text-fg-subtle block mb-2">
             Naciones Activas
           </span>

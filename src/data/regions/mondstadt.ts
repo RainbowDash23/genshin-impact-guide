@@ -6,11 +6,11 @@ export const mondstadt: Region = {
   description: 'La ciudad de la libertad y el viento, protegida por Barbatos.',
   element: 'anemo', color: '#5eead4', accentColor: '#99f6e4',
   emblem: EMBLEMS.mondstadt,
-  zones: ['Ciudad de Mondstadt', 'Llanura de Mondstadt', 'Bosque de Wolvendom', 'Monte Dadaupa', 'Isla de Dragonespina'],
+  zones: ['Ciudad de Mondstadt', 'Llanura de Mondstadt', 'Bosque de Wolvendom', 'Monte Dadaupa', 'Guarida de Stormterror', 'Isla de Dragonespina'],
   quests: [
     { id: 101, name: 'La lluvia deja espacio al arcoíris', zone: 'Ciudad de Mondstadt', location: 'Herrería de Wagner', requirements: 'Completar Capítulo I: Acto I.', details: 'Wagner te pide minerales especiales de las minas al noroeste. Tras fabricar el objeto, Elzer revela el verdadero propósito de la encomienda.' },
     { id: 102, name: 'El libro de Ella', zone: 'Ciudad de Mondstadt', location: 'Biblioteca de la Iglesia de Favonius', requirements: 'Hablar con Lisa al menos una vez.', details: 'Lisa necesita recuperar libros prestados de 3 aldeanos. Algunos se negarán a devolverlos voluntariamente.' },
-    { id: 103, name: 'Secretos de la fortaleza Stormterror', zone: 'Isla de Dragonespina', location: 'Entrada de la fortaleza', requirements: 'Completar "Oda al viento y la libertad".', details: 'Activa 3 pilares de viento en el orden correcto para revelar una entrada secreta y un diario de un antiguo Caballero.' },
+    { id: 103, name: 'Secretos de la fortaleza Stormterror', zone: 'Guarida de Stormterror', location: 'Entrada de la fortaleza', requirements: 'Completar "Oda al viento y la libertad".', details: 'Activa 3 pilares de viento en el orden correcto para revelar una entrada secreta y un diario de un antiguo Caballero.' },
     { id: 104, name: 'Una promesa entre veteranos', zone: 'Llanura de Mondstadt', location: 'Puesto exterior de los Caballeros', requirements: 'Nivel de Aventurero 20+.', details: 'El anciano Artur rastrea a su compañero de armas por el bosque Wolvendom. La búsqueda revela secretos del pasado de los Caballeros de Favonius.' },
     { id: 105, name: 'Flores para el Dios del Viento', zone: 'Monte Dadaupa', location: 'Santuario de Barbatos', requirements: 'Ninguno. Solo exploración.', details: 'Recoge 5 ofrendas florales guardadas por guardianes elementales alrededor del Monte Dadaupa y activa el altar central.' },
     { id: 106, name: 'La balada del cazador caído', zone: 'Bosque de Wolvendom', location: 'Cueva al este de Wolvendom', requirements: 'Completar "En el nombre del viento".', details: 'Rastrea las notas de un cazador desaparecido que observó a un lobo de hierro. Descubre la conexión entre la criatura y el Archon Anemo.' },

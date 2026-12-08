@@ -4,7 +4,7 @@
 //  el catálogo de misiones, filtros de alta precisión,
 //  persistencia local en tiempo real y transiciones cinematográficas.
 // ─────────────────────────────────────────────────────────────
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { ALL_REGIONS } from './data/regions/index';
 import { Header } from './components/layout/Header';
 import { HeroSection } from './components/layout/HeroSection';
@@ -22,16 +22,23 @@ import { useTheme } from './hooks/useTheme';
 import { useProgressivePagination } from './hooks/useProgressivePagination';
 import { readableAccent } from './lib/color';
 import type { Quest } from './types/quest';
-import { SearchX, ChevronDown } from 'lucide-react';
+import { SearchX, ChevronDown, Undo2, X } from 'lucide-react';
 import './index.css';
 
 export default function App() {
   const [activeId, setActiveId] = useState(ALL_REGIONS[0].id);
   const [selected, setSelected] = useState<Quest | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [undoState, setUndoState] = useState<{ regionName: string; ids: number[] } | null>(null);
 
-  const { toggle, isCompleted, resetRegion } = useQuestProgress();
+  const { toggle, isCompleted, resetRegion, restoreIds } = useQuestProgress();
   const { mode, resolved, setMode } = useTheme();
+
+  useEffect(() => {
+    if (!undoState) return;
+    const timer = window.setTimeout(() => setUndoState(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [undoState]);
 
   const region = ALL_REGIONS.find(r => r.id === activeId) ?? ALL_REGIONS[0];
   const { search, zone, filtered, setSearch, setZone, reset } = useQuestFilter(region.quests);
@@ -128,6 +135,7 @@ export default function App() {
         <RegionNav
           regions={ALL_REGIONS}
           activeId={activeId}
+          theme={resolved}
           completedByRegion={completedByRegion}
           accents={accents}
           onSelect={handleRegionChange}
@@ -142,8 +150,14 @@ export default function App() {
           onSelectZone={setZone}
           activeZone={zone}
           onResetRegion={() => {
+            const removedIds = region.quests
+              .filter(q => isCompleted(q.id))
+              .map(q => q.id);
             resetRegion(region.quests.map(q => q.id));
             resetPagination();
+            if (removedIds.length > 0) {
+              setUndoState({ regionName: region.name, ids: removedIds });
+            }
           }}
         />
 
@@ -186,7 +200,7 @@ export default function App() {
                   onClick={loadMore}
                   aria-label={`Cargar más misiones (${remainingCount} restantes)`}
                   className="min-h-[48px] px-8 py-3.5 rounded-2xl font-bold text-sm
-                             bg-surface-raised/90 backdrop-blur-md border border-border-subtle
+                             bg-surface-raised/95 md:bg-surface-raised/90 md:backdrop-blur-md border border-border-subtle
                              text-fg hover:border-current transition-all duration-300 shadow-md
                              hover:shadow-xl flex items-center justify-center gap-2.5 cursor-pointer
                              hover:-translate-y-0.5 active:scale-95"
@@ -203,7 +217,7 @@ export default function App() {
           </>
         ) : (
           /* Estado vacío de alta fidelidad */
-          <div className="text-center py-24 px-6 rounded-3xl border border-border-subtle bg-surface-raised/60 backdrop-blur-md max-w-lg mx-auto">
+          <div className="text-center py-24 px-6 rounded-3xl border border-border-subtle bg-surface-raised/90 md:bg-surface-raised/60 md:backdrop-blur-md max-w-lg mx-auto">
             <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-surface-sunken flex items-center justify-center border border-border-subtle text-fg-subtle">
               <SearchX size={28} />
             </div>
@@ -232,6 +246,48 @@ export default function App() {
 
       {/* Pie de página con créditos oficiales y estética editorial */}
       <Footer />
+
+      {/* Aviso temporal con opción de deshacer al reiniciar una región */}
+      {undoState && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-40 sm:max-w-md
+                     rounded-2xl border border-border-subtle bg-surface-raised/95 shadow-2xl px-4 py-3
+                     flex items-center justify-between gap-3"
+          style={{ borderColor: accent + '60' }}
+        >
+          <span className="text-xs sm:text-sm font-medium text-fg">
+            Progreso de <strong>{undoState.regionName}</strong> reiniciado ({undoState.ids.length}).
+          </span>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                restoreIds(undoState.ids);
+                setUndoState(null);
+              }}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer border transition-colors"
+              style={{
+                backgroundColor: accent + '20',
+                borderColor: accent + '70',
+                color: accent,
+              }}
+            >
+              <Undo2 size={13} aria-hidden="true" />
+              Deshacer
+            </button>
+            <button
+              type="button"
+              onClick={() => setUndoState(null)}
+              aria-label="Cerrar aviso"
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-fg-subtle hover:text-fg hover:bg-surface-sunken cursor-pointer"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Códice / Modal de misión interactivo */}
       <QuestModal

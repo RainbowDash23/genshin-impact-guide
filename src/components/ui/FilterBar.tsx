@@ -53,7 +53,7 @@ export function FilterBar({
             value={search}
             onChange={e => onSearch(e.target.value)}
             placeholder="Buscar por nombre, zona o ubicación en Teyvat..."
-            className="w-full bg-surface-raised/85 backdrop-blur-md border border-border-subtle
+            className="w-full bg-surface-raised/95 md:bg-surface-raised/85 md:backdrop-blur-md border border-border-subtle
                        text-fg placeholder:text-fg-subtle/80
                        rounded-2xl pl-11 pr-10 py-3.5 text-sm focus:outline-none transition-all duration-200
                        shadow-sm hover:border-border-subtle/80"
@@ -78,7 +78,7 @@ export function FilterBar({
           <div
             role="group"
             aria-label="Filtro por estado de misión"
-            className="flex items-center gap-1 p-1 rounded-2xl border border-border-subtle bg-surface-raised/75 backdrop-blur-md"
+            className="flex items-center gap-1 p-1 rounded-2xl border border-border-subtle bg-surface-raised/95 md:bg-surface-raised/75 md:backdrop-blur-md"
           >
             <button
               type="button"
@@ -123,7 +123,7 @@ export function FilterBar({
 
         {/* Indicador de conteo y botón de reseteo */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-fg-muted bg-surface-raised/80 backdrop-blur-md border border-border-subtle px-4 py-3 rounded-2xl whitespace-nowrap shadow-sm">
+          <div className="flex items-center gap-2 text-xs font-semibold text-fg-muted bg-surface-raised/95 md:bg-surface-raised/80 md:backdrop-blur-md border border-border-subtle px-4 py-3 rounded-2xl whitespace-nowrap shadow-sm">
             <span className="text-fg font-black">{visible}</span> de {total} misiones
           </div>
 
@@ -132,7 +132,7 @@ export function FilterBar({
               type="button"
               onClick={onReset}
               aria-label="Limpiar todos los filtros"
-              className="p-3 rounded-2xl bg-surface-raised/80 backdrop-blur-md border border-border-subtle
+              className="p-3 rounded-2xl bg-surface-raised/95 md:bg-surface-raised/80 md:backdrop-blur-md border border-border-subtle
                          text-fg-subtle hover:text-fg hover:border-border-subtle/80 transition-all shadow-sm cursor-pointer"
               title="Limpiar todos los filtros"
             >

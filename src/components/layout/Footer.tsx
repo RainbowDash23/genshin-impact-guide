@@ -7,7 +7,7 @@
 
 export function Footer() {
   return (
-    <footer className="mt-24 border-t border-border-subtle bg-surface-raised/75 backdrop-blur-xl py-12 text-sm text-fg-muted">
+    <footer className="mt-24 border-t border-border-subtle bg-surface-raised/95 md:bg-surface-raised/75 md:backdrop-blur-xl py-12 text-sm text-fg-muted">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-8 border-b border-border-subtle">
 

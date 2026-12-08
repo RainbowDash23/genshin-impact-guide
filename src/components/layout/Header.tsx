@@ -20,8 +20,8 @@ export function Header({ completedCount, totalCount, accentColor, children }: He
 
   return (
     <header className="sticky top-0 z-40 transition-colors duration-300">
-      {/* Barra principal con efecto de vidrio flotante */}
-      <div className="border-b border-border-subtle bg-surface-raised/85 backdrop-blur-xl backdrop-saturate-150">
+      {/* Barra principal: translúcida ligera en móvil, blur en escritorio */}
+      <div className="border-b border-border-subtle bg-surface-raised/95 md:bg-surface-raised/85 md:backdrop-blur-xl md:backdrop-saturate-150">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-4">
 
           {/* Logotipo e Identidad de Marca */}

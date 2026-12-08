@@ -5,11 +5,13 @@
 //  anillos de progreso por nación y respuesta táctil prémium.
 // ─────────────────────────────────────────────────────────────
 import type { Region } from '../../types/quest';
+import type { ResolvedTheme } from '../../types/theme';
 import { preloadRegionBackground } from '../../lib/backgroundPreloader';
 
 interface RegionNavProps {
   regions: Region[];
   activeId: string;
+  theme: ResolvedTheme;
   completedByRegion: Record<string, number>;
   accents: Record<string, string>;
   onSelect: (id: string) => void;
@@ -18,6 +20,7 @@ interface RegionNavProps {
 export function RegionNav({
   regions,
   activeId,
+  theme,
   completedByRegion,
   accents,
   onSelect,
@@ -39,15 +42,16 @@ export function RegionNav({
           return (
             <button
               key={r.id}
+              type="button"
               onClick={() => onSelect(r.id)}
-              onPointerEnter={() => preloadRegionBackground(r.id)}
-              onFocus={() => preloadRegionBackground(r.id)}
+              onPointerEnter={() => preloadRegionBackground(r.id, theme)}
+              onFocus={() => preloadRegionBackground(r.id, theme)}
               aria-current={isActive ? 'true' : undefined}
               className={`group relative flex items-center gap-3 px-4 sm:px-5 py-3 rounded-2xl border text-sm
                          transition-all duration-300 flex-shrink-0 cursor-pointer text-left
                          ${isActive
-                  ? 'shadow-lg scale-[1.02] bg-surface-raised backdrop-blur-md'
-                  : 'bg-surface-raised/60 hover:bg-surface-raised/90 border-border-subtle hover:border-border-subtle/80 hover:-translate-y-0.5'
+                  ? 'shadow-lg scale-[1.02] bg-surface-raised/95 md:bg-surface-raised md:backdrop-blur-md'
+                  : 'bg-surface-raised/85 md:bg-surface-raised/60 hover:bg-surface-raised/95 border-border-subtle hover:border-border-subtle/80 hover:-translate-y-0.5'
                 }`}
               style={
                 isActive
@@ -58,29 +62,24 @@ export function RegionNav({
                   : undefined
               }
             >
-              {/* Emblema regional con halo */}
+              {/* Medallón heráldico limpio sin drop-shadow rectangular */}
               <div
-                className="relative w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform duration-300 group-hover:scale-110"
+                className="relative w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center flex-shrink-0 bg-[#0d1018] p-1 border transition-transform duration-300 group-hover:scale-105"
                 style={{
-                  backgroundColor: isActive ? accent + '1f' : 'transparent',
+                  borderColor: isActive ? accent + '90' : 'rgb(255 255 255 / 0.14)',
+                  boxShadow: isActive ? `0 0 12px -2px ${accent}55` : undefined,
                 }}
               >
                 <img
                   src={r.emblem}
-                  alt={r.name}
-                  width={32}
-                  height={32}
+                  alt=""
+                  aria-hidden="true"
+                  width={28}
+                  height={28}
                   loading="lazy"
                   decoding="async"
-                  className="w-7 h-7 object-contain flex-shrink-0 transition-all duration-300"
-                  style={
-                    isActive
-                      ? {
-                        filter: `drop-shadow(0 0 8px ${accent}80)`,
-                        transform: 'scale(1.08)',
-                      }
-                      : { opacity: 0.85 }
-                  }
+                  className="w-7 h-7 object-contain flex-shrink-0 transition-opacity duration-300"
+                  style={{ opacity: isActive ? 1 : 0.88 }}
                 />
               </div>
 

@@ -42,7 +42,7 @@ export function QuestModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/70 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/75 md:bg-black/70 md:backdrop-blur-sm"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -51,7 +51,7 @@ export function QuestModal({
       aria-labelledby="quest-modal-title"
     >
       <div
-        className="bg-surface-raised/95 backdrop-blur-2xl border border-border-subtle rounded-3xl
+        className="bg-surface-raised/98 md:bg-surface-raised/95 md:backdrop-blur-xl border border-border-subtle rounded-3xl
                    shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto flex flex-col transition-all"
         style={{
           boxShadow: `0 25px 60px -15px rgba(0, 0, 0, 0.4), 0 0 40px -10px ${color}20`,
@@ -59,7 +59,7 @@ export function QuestModal({
         }}
       >
         {/* Cabecera del Códice */}
-        <div className="sticky top-0 bg-surface-raised/95 backdrop-blur-xl border-b border-border-subtle px-6 sm:px-8 py-5 flex items-start justify-between gap-4 z-10">
+        <div className="sticky top-0 bg-surface-raised/98 md:bg-surface-raised/95 md:backdrop-blur-xl border-b border-border-subtle px-6 sm:px-8 py-5 flex items-start justify-between gap-4 z-10">
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1.5">
               <span

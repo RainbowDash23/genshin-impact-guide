@@ -24,7 +24,7 @@ export function ThemeToggle({ mode, accentColor, onChange }: ThemeToggleProps) {
       role="group"
       aria-label="Selector de tema visual"
       className="flex items-center gap-0.5 sm:gap-1 rounded-2xl border border-border-subtle
-                 bg-surface-sunken/70 p-0.5 sm:p-1 backdrop-blur-md shadow-sm"
+                 bg-surface-sunken/90 md:bg-surface-sunken/70 p-0.5 sm:p-1 md:backdrop-blur-md shadow-sm"
     >
       {OPTIONS.map(({ value, Icon, label }) => {
         const isActive = mode === value;

@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────────────────────
 import { CheckCircle2, Circle, MapPin, ArrowUpRight, Lock } from 'lucide-react';
 import type { Quest } from '../../types/quest';
+import { hasQuestPrerequisites } from '../../lib/quest';
 
 interface QuestCardProps {
   quest: Quest;
@@ -17,7 +18,7 @@ interface QuestCardProps {
 }
 
 export function QuestCard({ quest, color, completed, onToggle, onOpen }: QuestCardProps) {
-  const hasPrereq = quest.requirements && quest.requirements !== 'Ninguno' && quest.requirements !== 'Ninguna';
+  const hasPrereq = hasQuestPrerequisites(quest);
 
   return (
     <article
